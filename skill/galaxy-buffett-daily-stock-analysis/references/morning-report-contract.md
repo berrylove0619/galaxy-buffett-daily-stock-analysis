@@ -21,7 +21,7 @@
 <main id="portfolio-panel" role="tabpanel" aria-labelledby="portfolio-tab" hidden></main>
 ```
 
-默认打开每日市场。内联脚本根据 data-panel 切换 hidden，并同步 aria-selected。加入 noscript 样式，使禁用 JavaScript 时两个面板按顺序可读。桌面和移动端都采用单列连续阅读，不使用仪表盘、环形图、速度表或折叠正文。
+默认打开每日市场。内联脚本根据 data-panel 切换 hidden，并同步 aria-selected。加入 noscript 样式，使禁用 JavaScript 时两个面板按顺序可读。桌面和移动端都采用单列连续阅读，不使用仪表盘、环形图或速度表。新闻、日历、账户摘要和持仓大白话总结始终展开；只有深度持仓的八角色详细分析允许默认折叠。
 
 ## 每日市场
 
@@ -73,6 +73,20 @@
 
 ready 或 partial 时，在 portfolio-panel 写 `data-account-status`、`data-total-holdings` 和 `data-major-event-day="true/false"`，并为插件返回的每个正式非零持仓生成一个 article.holding-card，按绝对市值降序。`holding-card` 数量必须等于 `data-total-holdings`；不得只显示重点持仓，也不得把其余持仓合并隐藏。
 
+每张持仓卡在持仓事实后、其他分析前，固定显示：
+
+```html
+<section class="plain-language-summary">
+  <h4>持仓建议·大白话总结</h4>
+  <div>当前动作：...</div>
+  <div>买入建议：...</div>
+  <div>卖出建议：...</div>
+  <p class="plain-summary-text">100–200 个中文字符的通俗总结</p>
+</section>
+```
+
+每张卡恰好一个 `plain-language-summary` 和一个 `plain-summary-text`。总结说明当前结论、核心原因、主要仓位风险和下一项验证条件；不得在总结区发明正文其他部分没有的事实或动作。动作继续受账户状态、证据状态与影响类别门槛约束。
+
 每张卡片包含以下可见标签：
 
 - 持仓事实；
@@ -115,6 +129,8 @@ ready 或 partial 时，在 portfolio-panel 写 `data-account-status`、`data-to
 - 主要风险；
 - 证据状态与链接；
 - 判断理由。
+
+上述八角色字段放入不带 `open` 属性的 `details.committee-details`，默认折叠；`summary` 文案固定为“展开八角色详细分析与证据”。持仓事实、大白话总结和当日关联事件／影响类别／影响路径／组合风险四字段快速摘要保持展开。
 
 每个角色正常保留 1-3 个高信息密度要点。“未来观察指标”优先展示 3 项可验证指标，确有必要时最多 5 项。每个实质要点就近显示对应 `evidence_ref`：公共证据使用 `EV-*` 并映射到原始来源链接与正式证据状态；账户事实使用 `ACCT-*` 并映射到本次账户审计记录。数据不足的角色必须显示“数据不足／未验证”及所需补充项，不得隐藏字段或用泛化观点填充。
 

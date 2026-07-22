@@ -60,9 +60,11 @@
 个人面板首先显示账户情况：
 
 - 数据源固定写 Interactive Brokers (IBKR) plugin；
-- 插件查询时间；
-- ready / partial / empty / source_unavailable；
-- fresh / stale / unknown；
+- 三项插件调用的时间范围；
+- 账户可用性：ready / incomplete / empty / source_unavailable；
+- 调用时效：request_fresh / request_stale / request_time_unknown；
+- 快照对账：reconciled / snapshot_mismatch / not_checkable；
+- 底层估值时间：显示插件提供的时间戳，未提供时明确写“插件未提供”；
 - 净清算值、现金、总持仓市值；
 - 当日盈亏、未实现盈亏；
 - 可用资金、保证金和杠杆字段；
@@ -71,7 +73,9 @@
 
 随后显示组合风险文字结论：最大单一持仓、前三大集中度、共同因子、当月财报暴露、现金／保证金缓冲，以及当天最重要的一个组合风险。缺失值写“未提供”或“未验证”，不推算。
 
-ready 或 partial 时，在 portfolio-panel 写 `data-account-status`、`data-total-holdings` 和 `data-major-event-day="true/false"`，并为插件返回的每个正式非零持仓生成一个 article.holding-card，按绝对市值降序。`holding-card` 数量必须等于 `data-total-holdings`；不得只显示重点持仓，也不得把其余持仓合并隐藏。
+ready 或 incomplete 时，在 portfolio-panel 写 `data-account-status`、`data-request-recency`、`data-reconciliation-status`、`data-total-holdings` 和 `data-major-event-day="true/false"`，并为插件返回的每个正式非零持仓生成一个 article.holding-card，按绝对市值降序。`holding-card` 数量必须等于 `data-total-holdings`；不得只显示重点持仓，也不得把其余持仓合并隐藏。
+
+`snapshot_mismatch` 时，账户状态区固定显示“已连接 · 账户快照未对齐”，并列展示 Positions 合计、Account Summary 合计、绝对／相对差额和容差。另写“本次调用刚完成不等于底层数值处于同一估值时点；该差额不代表账户资金缺失或已经发生损失”。禁止显示 `partial`，也禁止把 `request_fresh` 翻译成“数据最新”。
 
 每张持仓卡在持仓事实后、其他分析前，固定显示：
 
@@ -138,7 +142,7 @@ ready 或 partial 时，在 portfolio-panel 写 `data-account-status`、`data-to
 
 `data-major-event-day="false"` 时正常日深度卡片最多 5 张；只有确有多项重大直接事件、密集持仓财报或系统性冲击时才写 `true`，此时重大事件日硬上限 8 张。优先覆盖事件驱动持仓，其余名额按权重和上次深度复核时间轮换。
 
-empty 时显示账户当前没有未平仓持仓。source_unavailable 时不根据用户口述或历史报告创建 holding-card；显示正式覆盖未验证并停止持仓建议。partial、stale 或 unknown 的建议只能是观察、继续持有、等待确认或刷新数据后复核。
+empty 时显示账户当前没有未平仓持仓。source_unavailable 时不根据用户口述或历史报告创建 holding-card；显示正式覆盖未验证并停止持仓建议。incomplete、snapshot_mismatch、not_checkable、request_stale 或 request_time_unknown 的建议只能是观察、继续持有、等待确认、暂缓加仓或刷新数据后复核。
 
 ## 证据与风险
 

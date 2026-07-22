@@ -35,7 +35,8 @@
 |---|---|
 | `symbol` | `contract_description`；缺失或歧义时写“未提供”，必要时条件调用合约搜索核实 |
 | `contract_id` | `contract_id`；仅用于同次运行内精确识别证券 |
-| `asset_class` | `asset_class` |
+| `contract_asset_class` | 插件原始 `asset_class`；这是 IBKR 合约大类，不自动解释成用户产品类型 |
+| `product_type` | 仅在发行人、基金管理人或合约详情一手来源可验证时写 `stock / ETF / ADR / fund / option / other`；否则为 `unknown` |
 | `quantity` | `position` |
 | `mark_price` | `market_price` |
 | `market_value` | 插件原始 `market_value`，保留数值但在币种口径未确认前不得用于组合百分比 |
@@ -57,21 +58,43 @@
 
 三项账户调用在本次报告内分配固定审计引用：`ACCT-POSITIONS`、`ACCT-METRICS`、`ACCT-BALANCES`。它们记录调用能力、查询时间、状态、可用／缺失字段、计算口径和本次报告实际使用的脱敏规范化数值：
 
-- `ACCT-POSITIONS`：每个持仓的 symbol、asset_class、quantity、currency、mark_price、market_value_basis、market_value_native、fx_to_base、market_value_base、average_cost、daily_pnl、unrealized_pnl；
+- `ACCT-POSITIONS`：每个持仓的 symbol、contract_asset_class、product_type、quantity、currency、mark_price、market_value_basis、market_value_native、fx_to_base、market_value_base、average_cost、daily_pnl、unrealized_pnl；
 - `ACCT-METRICS`：base_currency、net_liquidation_base、cash、available_funds、buying_power、initial_margin、maintenance_margin、excess_liquidity、leverage；
 - `ACCT-BALANCES`：每个币种的 currency、cash、settled_cash、stock_market_value、net_liquidation、fx_to_base 及其查询时间。
 
 不得记录账户号码、原始响应、授权信息或内部会话字段。账户审计记录只存在于用户本地 HTML，不进入 Git、公共测试夹具或公开仓库。
 
-## 状态分支
+## 三维状态模型
 
-- `ready`：三项调用成功且动作关键字段完整。至少包括全部持仓身份／数量／币种、`market_value_basis`、所有非基准币持仓的 `fx_to_base`、`market_value_base`、`base_currency`、`net_liquidation_base`、现金、可用资金、初始与维持保证金；不得存在足以改变权重或风险结论的未解决口径冲突。允许完整计算组合权重、现金比例、集中度、毛／净敞口和保证金风险。
-- `partial`：持仓成功，但其余任一固定调用失败，或上述动作关键字段／币种口径／重要对账不完整。持仓可正式扫描；缺失字段写“未验证”，禁止仓位百分比、集中度再平衡和条件式加减仓。
+### 1. 账户可用性
+
+- `ready`：三项调用成功且动作关键字段完整。至少包括全部持仓身份／数量／币种、`market_value_basis`、所有非基准币持仓的 `fx_to_base`、`market_value_base`、`base_currency`、`net_liquidation_base`、现金、可用资金、初始与维持保证金。
+- `incomplete`：持仓成功，但其余任一固定调用失败，或上述动作关键字段／币种口径不完整。持仓可正式扫描；缺失字段写“未验证”。
 - `empty`：持仓调用成功并明确返回空数组。显示账户当前没有未平仓持仓，不把它当作故障，也不回退其他来源。
 - `source_unavailable`：持仓调用因授权、权限、服务或网络问题失败。正式覆盖显示“未验证”，停止持仓建议，不尝试本地数据回退。
 
-## 新鲜度
+### 2. 调用时效与底层估值时间
 
-记录插件查询时间，不将它描述成券商估值时间。三项固定调用成功、报告在最早一次固定调用后 15 分钟内生成，且三项调用时间跨度不超过 5 分钟时标记 `fresh`。任一条件超限标记 `stale`；没有全部有效查询时间时标记 `unknown`。报告显示三项查询时间范围，避免最后一次调用掩盖最早持仓数据已经过时。
+记录三项插件调用各自的开始与完成时间。三项固定调用成功、报告在最早一次调用后 15 分钟内生成，且三项调用跨度不超过 5 分钟时标记 `request_fresh`；任一时间条件超限标记 `request_stale`；没有全部有效调用时间时标记 `request_time_unknown`。
 
-`stale` 或 `unknown` 只可输出“观察／刷新插件数据后复核”。报告必须披露失败的调用、查询时间和新鲜度，但不得展示底层认证信息或完整错误响应。
+这些枚举只描述“本次请求何时完成”。报告用户可见文字写“本次调用刚完成／调用时间已过期／调用时间未知”，不得写成“账户数据 fresh”“实时”或“最新”。若插件返回底层 `as_of` 或字段时间戳，另行展示；没有返回时固定写“底层估值时间：插件未提供”。不得用调用完成时间代替券商估值时间。
+
+### 3. 快照对账
+
+在不增加插件调用的前提下，至少执行以下对账：
+
+1. `sum(position.market_value_base)` 对 `account.stock_market_value`；
+2. `sum(position.unrealized_pnl)` 对 `account.unrealized_pnl`；
+3. 字段齐全时检查 `net_liquidation_base` 与现金、证券市值及插件明确返回的其他资产负债项。
+
+每项容差为 `max(1 基准币单位, 对比账户值绝对值的 0.1%)`。所有可执行关键对账均在容差内时为 `reconciled`；任一差额超出容差且插件没有明确组成项解释时为 `snapshot_mismatch`；缺少完成关键对账所需字段时为 `not_checkable`。市值差额和未实现盈亏差额近似相同时，可写“特征与不同时间快照一致”，但不得断言是缓存、漏仓、账户损失或插件故障。
+
+`snapshot_mismatch` 的固定用户标签为“已连接 · 账户快照未对齐”。并列显示 Positions 合计、Account Summary 合计、绝对差额、相对差额和容差。它不改变已成功读取的持仓身份与数量，但禁止把未对平数据用于精确仓位、集中度、交易规模或条件式加减仓。
+
+### 动作门槛
+
+完整组合计算和任何规模相关动作要求 `ready + request_fresh + reconciled`。`incomplete / snapshot_mismatch / not_checkable / request_stale / request_time_unknown` 时仍可根据成功取得的持仓与合格新闻做方向性分析，但只允许“观察／继续持有／等待确认／暂缓加仓／刷新插件数据后复核”。报告必须披露失败调用、缺失字段、查询时间和对账差额，不得展示认证信息或完整错误响应。
+
+## STK 与 ETF
+
+IBKR 的 `STK` 是可以覆盖普通股票和 ETF 的合约大类。发行人或基金管理人一手页面已确认某证券为 ETF 时，报告写“ETF（IBKR 合约类型：STK）”；不能只因为插件返回 `STK` 就报告“分类冲突”、降低账户状态或要求重复核对。只有 `symbol`、`contract_id`、发行人或证券名称指向不同证券时才进入身份冲突分支。

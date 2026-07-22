@@ -1,0 +1,109 @@
+# 中文 HTML 晨报合同
+
+## 交付形式
+
+任何“晨报”或 briefing 都生成一个 UTF-8、可独立打开的完整 HTML。正常环境保存本地文件；环境禁止写文件时，返回从 <!doctype html> 到 </html> 的完整代码块并说明未保存。正文使用简体中文；代码、公司名和英文来源保留原文。
+
+页面不依赖外部 JavaScript、CSS、字体或 CDN。所有外部文本先 HTML 转义，证据链接指向原始页面，不链接搜索结果或聚合摘要。
+
+## 单页双标签
+
+页面只使用两个顶层标签：
+
+```html
+<nav class="report-tabs" role="tablist" aria-label="晨报视图">
+  <button id="market-tab" data-panel="market-panel" aria-controls="market-panel"
+    aria-selected="true" role="tab">每日市场</button>
+  <button id="portfolio-tab" data-panel="portfolio-panel" aria-controls="portfolio-panel"
+    aria-selected="false" role="tab">我的持仓</button>
+</nav>
+<main id="market-panel" role="tabpanel" aria-labelledby="market-tab"></main>
+<main id="portfolio-panel" role="tabpanel" aria-labelledby="portfolio-tab" hidden></main>
+```
+
+默认打开每日市场。内联脚本根据 data-panel 切换 hidden，并同步 aria-selected。加入 noscript 样式，使禁用 JavaScript 时两个面板按顺序可读。桌面和移动端都采用单列连续阅读，不使用仪表盘、环形图、速度表或折叠正文。
+
+## 每日市场
+
+市场面板不得显示个人数量、市值、盈亏、账户净值或仓位动作。持仓信息只允许在月底日历以 ★ 作为视觉标识。
+
+顶部显示：晨报日期、新闻截止时间、新闻条数和预计阅读时间。随后按市场影响力统一排列 10-15 个 article.news-item，目标 12 条，全部默认展开。市场、宏观、财报、公司和科技只作为分类标签，不拆成固定章节或固定名额。
+
+每条 news-item 包含：
+
+- 编号和分类；
+- 标题；
+- 事件时间或发布时间；
+- 一个 p.fact-summary，事实摘要不超过 100 个中文字符；
+- 一句“为什么重要”，只解释市场、行业或变量影响；
+- 验证状态；
+- 2-3 个最有价值的原始来源链接。
+
+事实摘要与分析分开，不能把推测写成已发生事实。同一事件的转载不重复展示。
+
+正常面板不写 data-news-shortfall。若达到证据门槛的重要事件确实不足 10 条，在 market-panel 写 data-news-shortfall="true"，展示实际数量并原样披露：“达到证据门槛的重要事件不足 10 条”。不得添加低质量或虚构内容凑数。
+
+## 月底前重点财报与重大事件
+
+每日市场末尾保留：
+
+```html
+<section id="month-end-calendar">
+  <h2>月底前重点财报与重大事件</h2>
+</section>
+```
+
+从晨报日期显示到当月最后一个交易日，按日期分组。只收录大型权重股、市场热门公司、重要科技公司、正式持仓公司和重大宏观事件。显示公司／事件、代码、盘前／盘后或公布时间、日期、时区和日期来源。正式持仓公司显示“★ 当前持仓”；插件不可用时不猜测持仓标记。
+
+## 我的持仓
+
+个人面板首先显示账户情况：
+
+- 数据源固定写 Interactive Brokers (IBKR) plugin；
+- 插件查询时间；
+- ready / partial / empty / source_unavailable；
+- fresh / stale / unknown；
+- 净清算值、现金、总持仓市值；
+- 当日盈亏、未实现盈亏；
+- 可用资金、保证金和杠杆字段；
+- 已扫描持仓数 / 非零持仓总数；
+- 缺失组件与报告生成时间。
+
+随后显示组合风险文字结论：最大单一持仓、前三大集中度、共同因子、当月财报暴露、现金／保证金缓冲，以及当天最重要的一个组合风险。缺失值写“未提供”或“未验证”，不推算。
+
+ready 或 partial 时，在 portfolio-panel 写 `data-account-status`、`data-total-holdings` 和 `data-major-event-day="true/false"`，并为插件返回的每个正式非零持仓生成一个 article.holding-card，按绝对市值降序。`holding-card` 数量必须等于 `data-total-holdings`；不得只显示重点持仓，也不得把其余持仓合并隐藏。
+
+每张卡片包含以下可见标签：
+
+- 持仓事实；
+- 当日关联事件；
+- 影响路径；
+- 组合风险；
+- 综合判断；
+- 触发条件；
+- 反证条件；
+- 时间范围；
+- 主要风险；
+- 证据状态；
+- 证据链接；
+- 判断理由。
+
+深度卡片使用 data-analysis-depth="deep"，并增加“正面因素”和“负面因素”。简版卡片使用 data-analysis-depth="brief"，可以省略正面／负面两项，但必须明确“今日无足以改变原计划的新证据”或实际数据缺口。
+
+`data-major-event-day="false"` 时深度卡片最多 3 张；只有确有多项重大直接事件、密集持仓财报或系统性冲击时才写 `true`，此时深度卡片硬上限 5 张。
+
+empty 时显示账户当前没有未平仓持仓。source_unavailable 时不根据用户口述或历史报告创建 holding-card；显示正式覆盖未验证并停止持仓建议。partial、stale 或 unknown 的建议只能是观察、继续持有、等待确认或刷新数据后复核。
+
+## 证据与风险
+
+来源链接就近放在新闻或持仓卡片中。页面底部另列简洁证据说明、冲突／更正、账户数据限制和研究声明，不重复堆放整份候选链接。
+
+底部原样注明：“本报告仅供研究辅助，不构成收益保证或自动交易指令；任何交易由用户确认并在 IBKR 自行执行。”
+
+## 篇幅与阅读预算
+
+- 新闻 10-15 条，约 6-7 分钟；
+- 月底日历约 1 分钟；
+- 账户与持仓约 2-3 分钟；
+- 总目标 8-11 分钟；
+- 角色中间辩论、候选事件列表和重复证据不得出现在 HTML。

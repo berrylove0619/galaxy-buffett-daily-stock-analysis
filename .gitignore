@@ -1,0 +1,13 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+__pycache__/
+*.py[cod]
+*.log
+reports/
+output/
+tmp/
+*.csv
+*.xlsx
+*.pdf
